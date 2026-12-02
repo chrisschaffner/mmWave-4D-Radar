@@ -1,0 +1,12 @@
+<!-- This launch file contains the static tf publishers for the extrinsic parameters between sensors of 20231208/data1 -->
+<launch>
+  <node name="Body_T_Ars548" pkg="tf" type="static_transform_publisher" args="0.0 0.0 0.07 -0.002173148426635723 -0.012493421856817849 -0.022981144344789067 0.9996554700699775 /base_link /ars548 100" />
+  <node name="Body_T_Mti3dk" pkg="tf" type="static_transform_publisher" args="0.001729765922259898 0.007991133296532471 -0.18475817467860983 0.02007148371601812 0.030954501732728224 -0.05043884700613548 0.9980455285589971 /base_link /mti3dk 100" />
+  <node name="Body_T_Oculii" pkg="tf" type="static_transform_publisher" args="0.07 0.0 -0.115 -0.013647489962849485 -0.004769404083372926 -0.009941686986431454 0.9998460689837546 /base_link /oculii 100" />
+  <node name="Body_T_OculiiNative" pkg="tf" type="static_transform_publisher" args="0.07 0.0 -0.115 -0.49939123393839985 0.49568543096198187 -0.5141023250082042 0.4905131480589236 /base_link /oculii_native 100" />
+  <node name="Body_T_X36d" pkg="tf" type="static_transform_publisher" args="-0.06 0.0 -0.16 -0.0007904608601149109 -0.003950257535560073 -0.0007041813888545112 0.9999916373478345 /base_link /x36d 100" />
+  <node name="Body_T_Xt32" pkg="tf" type="static_transform_publisher" args="0.0 0.0 0.0 0.0 0.0 0.7071067811865475 0.7071067811865475 /base_link /PandarXT-32 100" />
+  <node name="Body_T_Zed2Imu" pkg="tf" type="static_transform_publisher" args="0.12178718255376245 0.047137511842438404 -0.19481830488235133 0.00038522437216368467 0.0027022222836764905 -0.02753981194664592 0.9996169808255841 /base_link /zed2i_imu_link 100" />
+  <node name="Zed2Imu_T_Zed2LeftCam" pkg="tf" type="static_transform_publisher" args="0.0019501551686458194 0.02300458846016142 -0.00018541415825564205 -0.5007973175957736 0.500597911355195 -0.49832899626425053 0.5002719153799848 /zed2i_imu_link /zed2i_left_camera_optical_frame 100" />
+  <node name="Zed2LeftCam_T_Zed2RightCam" pkg="tf" type="static_transform_publisher" args="0.1198626857465555 4.457504283335926e-05 0.00035146891950921987 -0.0008676679353963541 -0.0036685312707814507 -0.0002566213893730144 0.9999928615625873 /zed2i_left_camera_optical_frame /zed2i_right_camera_optical_frame 100" />
+</launch>
