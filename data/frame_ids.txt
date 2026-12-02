@@ -1,0 +1,14 @@
+/x36d/imu_raw: x36d
+/x36d/gnss_ins: x36d
+/x36d/gnss: x36d
+/hesai/pandar: PandarXT-32
+/radar_trk: oculii
+/radar_pcl2: oculii
+/zed2i/zed_node/left_raw/camera_info: zed_left_camera_optical_frame
+/zed2i/zed_node/right_raw/camera_info: zed_right_camera_optical_frame
+/radar_enhanced_pcl2: oculii
+/zed2i/zed_node/odom: zed2i_odom
+/zed2i/zed_node/pose: map
+/zed2i/zed_node/left_raw/image_raw_gray/compressed: zed_left_camera_optical_frame
+/zed2i/zed_node/right_raw/image_raw_gray/compressed: zed_right_camera_optical_frame
+/zed2i/zed_node/imu/data: zed_imu_link
