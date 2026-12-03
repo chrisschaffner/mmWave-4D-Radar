@@ -1,0 +1,6 @@
+numpy==2.5.5
+open3d==0.20.0
+pypcd4==1.5.1
+PyYAML==6.0.1
+PyYAML==6.0.4
+torch==2.5.1
