@@ -50,6 +50,62 @@ def make_fov_mask(spec: GridSpec, radar_to_grid: np.ndarray,
     return mask.reshape(spec.shape)
 
 
+def collect_sequence_pairs(
+    dataset_root: Path,
+    train_sequences: list[str],
+    val_sequences: list[str],
+    max_delta_ms: float,
+):
+    """Pair radar/LiDAR scans independently within each sequence."""
+
+    if not train_sequences or not val_sequences:
+        raise ValueError(
+            "Specify at least one training and one validation sequence."
+        )
+
+    overlap = set(train_sequences) & set(val_sequences)
+    if overlap:
+        raise ValueError(
+            f"Training and validation sequences overlap: {overlap}"
+        )
+
+    def collect(names, split_name):
+        pairs = []
+
+        for sequence in names:
+            sequence_dir = dataset_root / sequence
+            lidar_dir = sequence_dir / "lidar"
+            radar_dir = sequence_dir / "radar"
+
+            if not lidar_dir.is_dir() or not radar_dir.is_dir():
+                raise ValueError(
+                    f"Missing lidar/ or radar/ directory in {sequence_dir}"
+                )
+
+            sequence_pairs = pair_scans(
+                lidar_dir,
+                radar_dir,
+                max_delta_ms,
+            )
+
+            print(
+                f"{split_name}: {sequence}: "
+                f"{len(sequence_pairs)} matched pairs"
+            )
+
+            pairs.extend(sequence_pairs)
+
+        if not pairs:
+            raise ValueError(f"No matched pairs for {split_name}.")
+
+        return pairs
+
+    train_pairs = collect(train_sequences, "Training")
+    val_pairs = collect(val_sequences, "Validation")
+
+    return train_pairs, val_pairs
+
+
 def masked_occupancy_loss(
     logits: torch.Tensor,
     target: torch.Tensor,
@@ -206,9 +262,21 @@ def enhance_directory(model, radar_dir: Path, output_dir: Path, spec: GridSpec,
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lidar-dir", type=Path, help="Paired LiDAR PCDs for training")
-    parser.add_argument("--radar-dir", type=Path, required=True,
-                        help="Radar PCDs already transformed into the LiDAR frame")
+    
+    parser.add_argument("--lidar-dir", type=Path,
+                        help="LiDAR PCDs for single-sequence training")
+    parser.add_argument("--radar-dir", type=Path,
+                        help="Radar PCDs for inference or single-sequence training")
+
+    parser.add_argument("--dataset-root", type=Path, default=None,
+                        help="Root directory containing the recording sequences")
+
+    parser.add_argument("--train-sequences", nargs="+", default=None,
+                        help="Sequence folder names used for training")
+
+    parser.add_argument("--val-sequences", nargs="+", default=None,
+                        help="Sequence folder names used for validation")
+
     parser.add_argument("--radar-to-grid-transform", type=Path,
                         help="Radar-native to LiDAR transform, used to orient the FOV")
     parser.add_argument("--checkpoint", type=Path, default=Path("outputs/radar_fov.pt"))
@@ -258,12 +326,50 @@ def parse_args():
         help="Do not generate enhanced point clouds after training",
     )
     args = parser.parse_args()
-    if not args.inference_only:
-        if args.lidar_dir is None or args.radar_to_grid_transform is None:
-            parser.error("training requires --lidar-dir and --radar-to-grid-transform")
-        if any(v is None for v in (args.fov_max_range_m, args.fov_horizontal_deg,
-                                   args.fov_vertical_deg)):
-            parser.error("training requires all three --fov-* settings")
+    
+    if args.inference_only:
+        if args.radar_dir is None:
+            parser.error("--inference-only requires --radar-dir")
+
+    else:
+        if args.radar_to_grid_transform is None:
+            parser.error("Training requires --radar-to-grid-transform")
+
+        if any(v is None for v in (
+            args.fov_max_range_m,
+            args.fov_horizontal_deg,
+            args.fov_vertical_deg,
+        )):
+            parser.error("Training requires all three --fov-* settings")
+
+        if args.dataset_root is not None:
+            if args.lidar_dir is not None:
+                parser.error("Do not combine --dataset-root with --lidar-dir")
+
+            if not args.train_sequences or not args.val_sequences:
+                parser.error(
+                    "--dataset-root requires --train-sequences "
+                    "and --val-sequences"
+                )
+
+            if args.radar_dir is None and not args.skip_inference:
+                parser.error(
+                    "Provide --radar-dir for post-training inference "
+                    "or use --skip-inference"
+                )
+
+        else:
+            if args.lidar_dir is None or args.radar_dir is None:
+                parser.error(
+                    "Single-sequence training requires --lidar-dir "
+                    "and --radar-dir"
+                )
+
+            if args.train_sequences or args.val_sequences:
+                parser.error(
+                    "--train-sequences/--val-sequences require --dataset-root"
+                )
+
     if args.epochs < 1 or args.learning_rate <= 0 or args.resolution <= 0:
         parser.error("epochs, learning rate, and resolution must be positive")
     if not 0 < args.validation_fraction < 0.5 or args.max_delta_ms < 0:
@@ -352,11 +458,47 @@ def main():
         # Dataset preparation
         # -----------------------------------------------------
 
-        pairs = pair_scans(
-            args.lidar_dir,
-            args.radar_dir,
-            args.max_delta_ms,
-        )
+                
+        if args.dataset_root is not None:
+
+            # Sequence-level training/validation split.
+            train_pairs, val_pairs = collect_sequence_pairs(
+                args.dataset_root,
+                args.train_sequences,
+                args.val_sequences,
+                args.max_delta_ms,
+            )
+
+            print(
+                f"Total: {len(train_pairs) + len(val_pairs)} matched pairs "
+                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
+            )
+
+        else:
+
+            # Original single-sequence mode.
+            pairs = pair_scans(
+                args.lidar_dir,
+                args.radar_dir,
+                args.max_delta_ms,
+            )
+
+            if len(pairs) < 3:
+                raise ValueError(
+                    "Not enough matched scans for training and validation"
+                )
+
+            split = int(len(pairs) * (1.0 - args.validation_fraction))
+            split = min(max(split, 1), len(pairs) - 1)
+
+            train_pairs = pairs[:split]
+            val_pairs = pairs[split:]
+
+            print(
+                f"Matched {len(pairs)} pairs "
+                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
+            )
+
 
         if len(pairs) < 3:
             raise ValueError("Not enough matched scans for training and validation")
@@ -740,7 +882,7 @@ def main():
         print(f"Best checkpoint: {args.checkpoint}")
         print(f"Latest checkpoint: {last_checkpoint}")
 
-        if args.skip_inference:
+        if args.skip_inference or args.radar_dir is None:
             return
 
         # Important: use the best model, not the last training epoch.
