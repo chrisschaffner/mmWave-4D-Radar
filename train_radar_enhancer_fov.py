@@ -454,56 +454,47 @@ def main():
 
         radar_to_grid = transform
 
-        # -----------------------------------------------------
-        # Dataset preparation
-        # -----------------------------------------------------
+        
+    # ---------------------------------------------------------
+    # Dataset preparation
+    # ---------------------------------------------------------
 
-                
-        if args.dataset_root is not None:
+    if args.dataset_root is not None:
 
-            # Sequence-level training/validation split.
-            train_pairs, val_pairs = collect_sequence_pairs(
-                args.dataset_root,
-                args.train_sequences,
-                args.val_sequences,
-                args.max_delta_ms,
+        # Sequence-level training/validation split.
+        train_pairs, val_pairs = collect_sequence_pairs(
+            args.dataset_root,
+            args.train_sequences,
+            args.val_sequences,
+            args.max_delta_ms,
+        )
+
+        if not train_pairs or not val_pairs:
+            raise ValueError(
+                "Need at least one matched pair for training "
+                "and validation."
             )
 
-            print(
-                f"Total: {len(train_pairs) + len(val_pairs)} matched pairs "
-                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
-            )
+        print(
+            f"Total: {len(train_pairs) + len(val_pairs)} matched pairs "
+            f"({len(train_pairs)} train, {len(val_pairs)} validation)"
+        )
 
-        else:
+    else:
 
-            # Original single-sequence mode.
-            pairs = pair_scans(
-                args.lidar_dir,
-                args.radar_dir,
-                args.max_delta_ms,
-            )
-
-            if len(pairs) < 3:
-                raise ValueError(
-                    "Not enough matched scans for training and validation"
-                )
-
-            split = int(len(pairs) * (1.0 - args.validation_fraction))
-            split = min(max(split, 1), len(pairs) - 1)
-
-            train_pairs = pairs[:split]
-            val_pairs = pairs[split:]
-
-            print(
-                f"Matched {len(pairs)} pairs "
-                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
-            )
-
+        # Original single-sequence mode.
+        pairs = pair_scans(
+            args.lidar_dir,
+            args.radar_dir,
+            args.max_delta_ms,
+        )
 
         if len(pairs) < 3:
-            raise ValueError("Not enough matched scans for training and validation")
+            raise ValueError(
+                "Not enough matched scans for training and validation"
+            )
 
-        # Keep chronological split to reduce temporal leakage.
+        # Chronological split within the sequence.
         split = int(len(pairs) * (1.0 - args.validation_fraction))
         split = min(max(split, 1), len(pairs) - 1)
 
@@ -514,6 +505,7 @@ def main():
             f"Matched {len(pairs)} pairs "
             f"({len(train_pairs)} train, {len(val_pairs)} validation)"
         )
+
 
         # -----------------------------------------------------
         # FOV mask
