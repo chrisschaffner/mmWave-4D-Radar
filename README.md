@@ -292,3 +292,15 @@ All images in this report are referenced using **relative paths** under `docs/im
 ---
 
 **Experiment status:** Initial demonstration, not yet a validated general-purpose radar SLAM system. The central open question is whether more accurate predicted geometry can also produce **consistently better odometry** across scenes, not just denser maps.
+
+## How To's
+
+Transform radar point clouds into lidar frame:
+
+```
+python transform_pcd_directory.py \
+  --input-dir inputs/basketball_court/radar \
+  --output-dir inputs/basketball_court/radar_transformed \
+  --transform inputs/basketball_court/transformations/T_PandarXT-32_oculii.txt
+
+```
