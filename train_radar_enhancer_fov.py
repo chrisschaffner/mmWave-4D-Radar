@@ -201,9 +201,9 @@ def refine_points(xyz: np.ndarray, probability: np.ndarray, mask: np.ndarray,
         iz = int(np.floor((point[2] - spec.z_min) / spec.resolution))
         if not (0 <= ix < xdim and 0 <= iy < ydim and 0 <= iz < zdim):
             continue
-        x0, x1 = max(0, ix-radius), min(xdim, ix+radius+1)
-        y0, y1 = max(0, iy-radius), min(ydim, iy+radius+1)
-        z0, z1 = max(0, iz-radius), min(zdim, iz+radius+1)
+        x0, x1 = max(0, ix - radius), min(xdim, ix + radius + 1)
+        y0, y1 = max(0, iy - radius), min(ydim, iy + radius + 1)
+        z0, z1 = max(0, iz - radius), min(zdim, iz + radius + 1)
         local_mask = mask[z0:z1, y0:y1, x0:x1]
         local_prob = probability[z0:z1, y0:y1, x0:x1]
         candidates = np.argwhere(local_mask & (local_prob >= min_probability))
@@ -262,7 +262,7 @@ def enhance_directory(model, radar_dir: Path, output_dir: Path, spec: GridSpec,
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    
+
     parser.add_argument("--lidar-dir", type=Path,
                         help="LiDAR PCDs for single-sequence training")
     parser.add_argument("--radar-dir", type=Path,
@@ -326,7 +326,7 @@ def parse_args():
         help="Do not generate enhanced point clouds after training",
     )
     args = parser.parse_args()
-    
+
     if args.inference_only:
         if args.radar_dir is None:
             parser.error("--inference-only requires --radar-dir")
@@ -454,58 +454,56 @@ def main():
 
         radar_to_grid = transform
 
-        
-    # ---------------------------------------------------------
-    # Dataset preparation
-    # ---------------------------------------------------------
+        # -----------------------------------------------------
+        # Dataset preparation
+        # -----------------------------------------------------
 
-    if args.dataset_root is not None:
+        if args.dataset_root is not None:
 
-        # Sequence-level training/validation split.
-        train_pairs, val_pairs = collect_sequence_pairs(
-            args.dataset_root,
-            args.train_sequences,
-            args.val_sequences,
-            args.max_delta_ms,
-        )
-
-        if not train_pairs or not val_pairs:
-            raise ValueError(
-                "Need at least one matched pair for training "
-                "and validation."
+            # Sequence-level training/validation split.
+            train_pairs, val_pairs = collect_sequence_pairs(
+                args.dataset_root,
+                args.train_sequences,
+                args.val_sequences,
+                args.max_delta_ms,
             )
 
-        print(
-            f"Total: {len(train_pairs) + len(val_pairs)} matched pairs "
-            f"({len(train_pairs)} train, {len(val_pairs)} validation)"
-        )
+            if not train_pairs or not val_pairs:
+                raise ValueError(
+                    "Need at least one matched pair for training "
+                    "and validation."
+                )
 
-    else:
-
-        # Original single-sequence mode.
-        pairs = pair_scans(
-            args.lidar_dir,
-            args.radar_dir,
-            args.max_delta_ms,
-        )
-
-        if len(pairs) < 3:
-            raise ValueError(
-                "Not enough matched scans for training and validation"
+            print(
+                f"Total: {len(train_pairs) + len(val_pairs)} matched pairs "
+                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
             )
 
-        # Chronological split within the sequence.
-        split = int(len(pairs) * (1.0 - args.validation_fraction))
-        split = min(max(split, 1), len(pairs) - 1)
+        else:
 
-        train_pairs = pairs[:split]
-        val_pairs = pairs[split:]
+            # Original single-sequence mode.
+            pairs = pair_scans(
+                args.lidar_dir,
+                args.radar_dir,
+                args.max_delta_ms,
+            )
 
-        print(
-            f"Matched {len(pairs)} pairs "
-            f"({len(train_pairs)} train, {len(val_pairs)} validation)"
-        )
+            if len(pairs) < 3:
+                raise ValueError(
+                    "Not enough matched scans for training and validation"
+                )
 
+            # Chronological split within the sequence.
+            split = int(len(pairs) * (1.0 - args.validation_fraction))
+            split = min(max(split, 1), len(pairs) - 1)
+
+            train_pairs = pairs[:split]
+            val_pairs = pairs[split:]
+
+            print(
+                f"Matched {len(pairs)} pairs "
+                f"({len(train_pairs)} train, {len(val_pairs)} validation)"
+            )
 
         # -----------------------------------------------------
         # FOV mask
